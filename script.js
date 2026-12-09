@@ -72,6 +72,7 @@ const modeGyro = document.getElementById('modeGyro');
 const modeAbs = document.getElementById('modeAbs');
 const startPrompt = document.getElementById('start-prompt');
 const startBtn = document.getElementById('start-btn');
+const startNote = document.getElementById('start-note');
 const desktopSensorHint = document.getElementById('desktop-sensor-hint');
 
 // Desktop users can control the model with OrbitControls and do not need a
@@ -196,10 +197,20 @@ fbxLoader.load(
     }
 );
 
+// Explain directly on the start prompt why enabling failed on this
+// browser, instead of only flipping the small status line.
+function showStartNote(message) {
+    startNote.textContent = message;
+    startNote.hidden = false;
+}
+
 // Initialize Gyroscope
 async function initGyroscope() {
     if (!('Gyroscope' in window)) {
         sensorStatus.textContent = 'gyro: not supported';
+        if (!usesDesktopControls) {
+            showStartNote('This browser does not implement the Generic Sensor API: Safari and Firefox do not have Gyroscope or AbsoluteOrientationSensor. Try Chrome on Android.');
+        }
         return false;
     }
 
@@ -240,6 +251,9 @@ async function initGyroscope() {
 async function initAbsoluteOrientation() {
     if (!('AbsoluteOrientationSensor' in window)) {
         sensorStatus.textContent = 'absolute: not supported';
+        if (!usesDesktopControls) {
+            showStartNote('This browser does not implement the Generic Sensor API: Safari and Firefox do not have AbsoluteOrientationSensor or Gyroscope. Try Chrome on Android.');
+        }
         return false;
     }
 

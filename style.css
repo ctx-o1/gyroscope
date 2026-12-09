@@ -197,6 +197,15 @@ body {
   padding: 0 40px;
 }
 
+#start-note {
+  max-width: 360px;
+  margin: -12px 24px 20px;
+  color: rgba(255, 255, 255, 0.75);
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: center;
+}
+
 #start-btn {
   padding: 14px 32px;
   background: #fff;
