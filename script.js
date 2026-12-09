@@ -45,6 +45,9 @@ let currentModel = null;
 let sensorEnabled = false;
 let sensorMode = 'gyro'; // 'gyro' or 'absolute'
 let activeSensor = null;
+// Re-entrancy guard: toggling or switching modes while a sensor start is
+// still pending would stop the in-flight sensor and leak its promise.
+let sensorBusy = false;
 
 // Gyroscope integration state
 let lastGyroTimestamp = null;
@@ -56,6 +59,7 @@ const targetQuaternion = new THREE.Quaternion();
 const currentQuaternion = new THREE.Quaternion();
 const gyroDeltaEuler = new THREE.Euler();
 const gyroDeltaQuaternion = new THREE.Quaternion();
+const absoluteDisplayEuler = new THREE.Euler();
 
 // UI elements
 const sensorBtn = document.getElementById('sensorBtn');
@@ -99,6 +103,7 @@ function startSensor(sensor, label) {
         const finish = (success, error) => {
             if (settled) return;
             settled = true;
+            clearTimeout(timeoutId);
             sensor.removeEventListener('activate', onActivate);
             sensor.removeEventListener('error', onError);
             if (error) {
@@ -109,6 +114,10 @@ function startSensor(sensor, label) {
 
         const onActivate = () => finish(true);
         const onError = (event) => finish(false, event.error);
+
+        // Some failure modes fire neither activate nor error (e.g. an
+        // unanswered permission prompt); never hang waiting for them.
+        const timeoutId = setTimeout(() => finish(false, { name: 'TimeoutError' }), 5000);
 
         sensor.addEventListener('activate', onActivate);
         sensor.addEventListener('error', onError);
@@ -233,10 +242,10 @@ async function initAbsoluteOrientation() {
             targetQuaternion.fromArray(sensor.quaternion);
 
             // Display euler angles for UI
-            const euler = new THREE.Euler().setFromQuaternion(targetQuaternion);
-            valX.textContent = euler.x.toFixed(2);
-            valY.textContent = euler.y.toFixed(2);
-            valZ.textContent = euler.z.toFixed(2);
+            absoluteDisplayEuler.setFromQuaternion(targetQuaternion);
+            valX.textContent = absoluteDisplayEuler.x.toFixed(2);
+            valY.textContent = absoluteDisplayEuler.y.toFixed(2);
+            valZ.textContent = absoluteDisplayEuler.z.toFixed(2);
         });
 
         sensor.addEventListener('error', (event) => handleSensorError('absolute', event));
@@ -277,45 +286,55 @@ async function initSensor() {
 
 // Toggle sensor
 async function toggleSensor() {
-    if (sensorEnabled) {
-        stopSensor();
-        setSensorEnabled(false);
-        sensorStatus.textContent = `${sensorMode}: paused`;
-        return false;
-    } else {
-        const success = await initSensor();
-        if (success) {
-            setSensorEnabled(true);
+    if (sensorBusy) return sensorEnabled;
+    sensorBusy = true;
+    try {
+        if (sensorEnabled) {
+            stopSensor();
+            setSensorEnabled(false);
+            sensorStatus.textContent = `${sensorMode}: paused`;
+            return false;
+        } else {
+            const success = await initSensor();
+            if (success) {
+                setSensorEnabled(true);
+            }
+            return success;
         }
-        return success;
+    } finally {
+        sensorBusy = false;
     }
 }
 
 // Switch mode
 async function switchMode(mode) {
-    if (mode === sensorMode) return;
-    
-    sensorMode = mode;
+    if (mode === sensorMode || sensorBusy) return;
+    sensorBusy = true;
+    try {
+        sensorMode = mode;
 
-    // Update UI
-    modeGyro.classList.toggle('active', mode === 'gyro');
-    modeAbs.classList.toggle('active', mode === 'absolute');
+        // Update UI
+        modeGyro.classList.toggle('active', mode === 'gyro');
+        modeAbs.classList.toggle('active', mode === 'absolute');
 
-    // Reset rotation state so re-entering a mode starts from a neutral pose
-    lastGyroTimestamp = null;
-    targetQuaternion.identity();
-    currentQuaternion.identity();
+        // Reset rotation state so re-entering a mode starts from a neutral pose
+        lastGyroTimestamp = null;
+        targetQuaternion.identity();
+        currentQuaternion.identity();
 
-    // Restart sensor if active
-    if (sensorEnabled) {
-        const success = await initSensor();
-        setSensorEnabled(success);
-    } else {
-        sensorStatus.textContent = `${mode}: standby`;
-    }
+        // Restart sensor if active
+        if (sensorEnabled) {
+            const success = await initSensor();
+            setSensorEnabled(success);
+        } else {
+            sensorStatus.textContent = `${mode}: standby`;
+        }
 
-    if (usesDesktopControls) {
-        showDesktopSensorStatus();
+        if (usesDesktopControls) {
+            showDesktopSensorStatus();
+        }
+    } finally {
+        sensorBusy = false;
     }
 }
 
