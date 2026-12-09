@@ -2,10 +2,13 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-    <title>Gyroscope</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="description" content="Generic Sensor API demo: rotate a 3D model with your phone's Gyroscope and AbsoluteOrientationSensor (Three.js).">
+    <meta name="theme-color" content="#0a0a0a">
+    <title>Gyroscope API Demo</title>
     <link rel="stylesheet" href="style.css">
-    <link rel="shortcut icon" href="bocchi_favicon.png" type="image/x-icon">
+    <link rel="icon" href="bocchi_favicon.png" type="image/png">
+    <link rel="apple-touch-icon" href="bocchi_favicon.png">
     <script type="importmap">
     {
         "imports": {
@@ -19,7 +22,7 @@
     <div id="canvas-container"></div>
     
     <div id="sensor-overlay">
-        <div id="sensor-status">sensor: standby</div>
+        <div id="sensor-status" role="status" aria-live="polite">sensor: standby</div>
         <div id="sensor-data">
             <span class="axis-label">x</span> <span id="val-x">0.00</span><br>
             <span class="axis-label y">y</span> <span id="val-y">0.00</span><br>
@@ -28,33 +31,33 @@
         </div>
     </div>
     
-    <div id="loading">loading</div>
-    
-    <div id="controls">
+    <div id="loading" role="status" aria-live="polite">loading</div>
+
+    <div id="controls" inert>
         <div class="mode-selector">
-            <button class="mode-btn active" id="modeGyro">Gyro</button>
-            <button class="mode-btn" id="modeAbs">Absolute</button>
+            <button class="mode-btn active" id="modeGyro" aria-pressed="true">Gyro</button>
+            <button class="mode-btn" id="modeAbs" aria-pressed="false">Absolute</button>
         </div>
         <div class="btn-row">
-            <button class="btn" id="sensorBtn">📡</button>
-            <button class="btn" id="resetBtn">↺</button>
+            <button class="btn" id="sensorBtn" aria-label="Toggle sensor" aria-pressed="false">📡</button>
+            <button class="btn" id="resetBtn" aria-label="Reset model and camera">↺</button>
         </div>
     </div>
-    
+
     <div id="start-prompt">
         <h1>Sensor API Demo</h1>
         <p>Generic Sensor API with Gyroscope & AbsoluteOrientationSensor</p>
-        <button id="start-btn">Enable Sensors</button>
+        <button id="start-btn" autofocus>Enable Sensors</button>
     </div>
-    
-    <a id="repo-link" href="https://github.com/ctx-0/gyro" target="_blank" rel="noopener">
-        <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+
+    <a id="repo-link" inert href="https://github.com/ctx-0/gyro" target="_blank" rel="noopener" aria-label="View source on GitHub">
+        <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
             <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/>
         </svg>
     </a>
     
-    <div id="model-source">
-        Model: <a href="https://3d.nicovideo.jp/works/td87197" target="_blank" rel="noopener">bottiボーン無し</a>
+    <div id="model-source" inert>
+        Model: <a href="https://3d.nicovideo.jp/works/td87197" target="_blank" rel="noopener" lang="ja">bottiボーン無し</a>
     </div>
 
     <script type="module" src="script.js"></script>

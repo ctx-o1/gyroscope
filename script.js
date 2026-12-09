@@ -78,6 +78,21 @@ const desktopSensorHint = document.getElementById('desktop-sensor-hint');
 // physical motion sensor to enter the demo.
 const usesDesktopControls = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 
+// Elements behind the start overlay; kept inert while it is visible so
+// keyboard focus and assistive tech stay on the prompt.
+const backgroundControls = [
+    document.getElementById('controls'),
+    document.getElementById('repo-link'),
+    document.getElementById('model-source'),
+];
+
+function setStartPromptHidden(hidden) {
+    startPrompt.classList.toggle('hidden', hidden);
+    for (const el of backgroundControls) {
+        el.inert = !hidden;
+    }
+}
+
 function showDesktopSensorStatus() {
     sensorStatus.textContent = `${sensorMode}: unavailable`;
 }
@@ -85,6 +100,7 @@ function showDesktopSensorStatus() {
 function setSensorEnabled(enabled) {
     sensorEnabled = enabled;
     sensorBtn.classList.toggle('active', enabled);
+    sensorBtn.setAttribute('aria-pressed', String(enabled));
     sensorData.classList.toggle('active', enabled);
 }
 
@@ -316,6 +332,8 @@ async function switchMode(mode) {
         // Update UI
         modeGyro.classList.toggle('active', mode === 'gyro');
         modeAbs.classList.toggle('active', mode === 'absolute');
+        modeGyro.setAttribute('aria-pressed', String(mode === 'gyro'));
+        modeAbs.setAttribute('aria-pressed', String(mode === 'absolute'));
 
         // Reset rotation state so re-entering a mode starts from a neutral pose
         lastGyroTimestamp = null;
@@ -371,7 +389,7 @@ window.addEventListener('resize', () => {
 startBtn.addEventListener('click', async () => {
     const success = await toggleSensor();
     if (success) {
-        startPrompt.classList.add('hidden');
+        setStartPromptHidden(true);
     }
 });
 
@@ -381,7 +399,7 @@ if (usesDesktopControls) {
     showDesktopSensorStatus();
     sensorData.classList.add('active');
     desktopSensorHint.classList.add('active');
-    startPrompt.classList.add('hidden');
+    setStartPromptHidden(true);
 }
 
 // Sensor toggle
