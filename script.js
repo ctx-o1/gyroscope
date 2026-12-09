@@ -12,8 +12,7 @@ camera.position.set(0, 0, 50);
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-renderer.shadowMap.enabled = true;
-renderer.outputEncoding = THREE.sRGBEncoding;
+// three r152+ defaults to the sRGB output color space already.
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.2;
 document.getElementById('canvas-container').appendChild(renderer.domElement);
@@ -26,12 +25,11 @@ controls.enablePan = true;
 controls.enabled = true;
 
 // Lights
-const ambientLight = new THREE.AmbientLight(0xffffff, 0.8);
+const ambientLight = new THREE.AmbientLight(0xffffff, 0.3);
 scene.add(ambientLight);
 
-const directionalLight = new THREE.DirectionalLight(0xffffff, 1.2);
+const directionalLight = new THREE.DirectionalLight(0xffffff, 2.5);
 directionalLight.position.set(10, 10, 10);
-directionalLight.castShadow = true;
 scene.add(directionalLight);
 
 const fillLight = new THREE.DirectionalLight(0xffffff, 0.5);
@@ -141,30 +139,17 @@ fbxLoader.load(
     'bottiボーン無し.fbx',
     (object) => {
         document.getElementById('loading').style.display = 'none';
-        
+
         const box = new THREE.Box3().setFromObject(object);
         const size = box.getSize(new THREE.Vector3());
         const maxDim = Math.max(size.x, size.y, size.z);
         const scale = 20 / maxDim;
+        if (!isFinite(scale)) return;
         object.scale.setScalar(scale);
-        
+
         const center = box.getCenter(new THREE.Vector3());
         object.position.sub(center.multiplyScalar(scale));
-        
-        object.traverse((child) => {
-            if (child.isMesh) {
-                child.castShadow = true;
-                child.receiveShadow = true;
-                if (child.material) {
-                    child.material.needsUpdate = true;
-                    if (child.material.map) {
-                        child.material.map.needsUpdate = true;
-                        child.material.map.encoding = THREE.sRGBEncoding;
-                    }
-                }
-            }
-        });
-        
+
         scene.add(object);
         currentModel = object;
     },
@@ -184,7 +169,7 @@ async function initGyroscope() {
     try {
         const sensor = new Gyroscope({ frequency: 60 });
         activeSensor = sensor;
-        
+
         sensor.addEventListener('reading', () => {
             // Integrate angular velocity over elapsed time.
             const now = sensor.timestamp;
@@ -195,7 +180,7 @@ async function initGyroscope() {
             rotationX += sensor.x * dt * sensitivity;
             rotationY += sensor.y * dt * sensitivity;
             rotationZ += sensor.z * dt * sensitivity;
-            
+
             valX.textContent = sensor.x.toFixed(3);
             valY.textContent = sensor.y.toFixed(3);
             valZ.textContent = sensor.z.toFixed(3);
@@ -233,11 +218,11 @@ async function initAbsoluteOrientation() {
 
         const sensor = new AbsoluteOrientationSensor({ frequency: 60 });
         activeSensor = sensor;
-        
+
         sensor.addEventListener('reading', () => {
             // Quaternion: [x, y, z, w]
             targetQuaternion.fromArray(sensor.quaternion);
-            
+
             // Display euler angles for UI
             const euler = new THREE.Euler().setFromQuaternion(targetQuaternion);
             valX.textContent = euler.x.toFixed(2);
@@ -273,7 +258,7 @@ function stopSensor() {
 // Initialize based on mode
 async function initSensor() {
     stopSensor();
-    
+
     if (sensorMode === 'gyro') {
         return await initGyroscope();
     } else {
@@ -302,15 +287,15 @@ async function switchMode(mode) {
     if (mode === sensorMode) return;
     
     sensorMode = mode;
-    
+
     // Update UI
     modeGyro.classList.toggle('active', mode === 'gyro');
     modeAbs.classList.toggle('active', mode === 'absolute');
-    
+
     // Reset rotation values
     rotationX = rotationY = rotationZ = 0;
     lastGyroTimestamp = null;
-    
+
     // Restart sensor if active
     if (sensorEnabled) {
         const success = await initSensor();
@@ -327,7 +312,7 @@ async function switchMode(mode) {
 // Animation loop
 function animate() {
     requestAnimationFrame(animate);
-    
+
     if (currentModel && sensorEnabled) {
         if (sensorMode === 'gyro') {
             // Gyroscope: apply integrated rotation
@@ -340,7 +325,7 @@ function animate() {
             currentModel.quaternion.copy(currentQuaternion);
         }
     }
-    
+
     controls.update();
     renderer.render(scene, camera);
 }
@@ -388,12 +373,12 @@ document.getElementById('resetBtn').addEventListener('click', () => {
     lastGyroTimestamp = null;
     targetQuaternion.set(0, 0, 0, 1);
     currentQuaternion.set(0, 0, 0, 1);
-    
+
     if (currentModel) {
         currentModel.rotation.set(0, 0, 0);
         currentModel.quaternion.set(0, 0, 0, 1);
     }
-    
+
     camera.position.set(0, 0, 50);
     controls.reset();
 });
