@@ -2,7 +2,7 @@
 
 A small demo of the browser's Generic Sensor API (`Gyroscope` and `AbsoluteOrientationSensor`) using a 3D model.
 
-**[Live Demo](https://ctx-o1.github.io/gyroscope/)**
+**[Checkout the Live Demo!](https://ctx-o1.github.io/gyroscope/)**
 
 ## Modes
 
