@@ -46,13 +46,16 @@ let sensorEnabled = false;
 let sensorMode = 'gyro'; // 'gyro' or 'absolute'
 let activeSensor = null;
 
-// Gyroscope values
-let rotationX = 0, rotationY = 0, rotationZ = 0;
+// Gyroscope integration state
 let lastGyroTimestamp = null;
 
-// Absolute orientation quaternion
+// Model orientation. Gyroscope readings are integrated into
+// currentQuaternion; the absolute sensor reports targetQuaternion, toward
+// which currentQuaternion is smoothed each frame.
 const targetQuaternion = new THREE.Quaternion();
 const currentQuaternion = new THREE.Quaternion();
+const gyroDeltaEuler = new THREE.Euler();
+const gyroDeltaQuaternion = new THREE.Quaternion();
 
 // UI elements
 const sensorBtn = document.getElementById('sensorBtn');
@@ -133,6 +136,15 @@ async function hasSensorPermissions(names) {
     }
 }
 
+// Integrate angular velocity (rad/s about the device x/y/z axes) into the
+// current orientation as a body-frame quaternion delta. Rotations do not
+// commute, so accumulating Euler angles diverges; quaternion deltas do not.
+function integrateAngularVelocity(x, y, z, dt) {
+    gyroDeltaEuler.set(x * dt, y * dt, z * dt, 'XYZ');
+    gyroDeltaQuaternion.setFromEuler(gyroDeltaEuler);
+    currentQuaternion.multiply(gyroDeltaQuaternion);
+}
+
 // Load model
 const fbxLoader = new FBXLoader();
 fbxLoader.load(
@@ -176,10 +188,7 @@ async function initGyroscope() {
             const dt = lastGyroTimestamp === null ? 0 : (now - lastGyroTimestamp) / 1000;
             lastGyroTimestamp = now;
 
-            const sensitivity = 1.5;
-            rotationX += sensor.x * dt * sensitivity;
-            rotationY += sensor.y * dt * sensitivity;
-            rotationZ += sensor.z * dt * sensitivity;
+            integrateAngularVelocity(sensor.x, sensor.y, sensor.z, dt);
 
             valX.textContent = sensor.x.toFixed(3);
             valY.textContent = sensor.y.toFixed(3);
@@ -292,9 +301,10 @@ async function switchMode(mode) {
     modeGyro.classList.toggle('active', mode === 'gyro');
     modeAbs.classList.toggle('active', mode === 'absolute');
 
-    // Reset rotation values
-    rotationX = rotationY = rotationZ = 0;
+    // Reset rotation state so re-entering a mode starts from a neutral pose
     lastGyroTimestamp = null;
+    targetQuaternion.identity();
+    currentQuaternion.identity();
 
     // Restart sensor if active
     if (sensorEnabled) {
@@ -310,20 +320,20 @@ async function switchMode(mode) {
 }
 
 // Animation loop
+const clock = new THREE.Clock();
+
 function animate() {
     requestAnimationFrame(animate);
+    const dt = clock.getDelta();
 
     if (currentModel && sensorEnabled) {
-        if (sensorMode === 'gyro') {
-            // Gyroscope: apply integrated rotation
-            currentModel.rotation.x = rotationX;
-            currentModel.rotation.y = rotationY;
-            currentModel.rotation.z = rotationZ;
-        } else {
-            // Absolute: smooth quaternion interpolation
-            currentQuaternion.slerp(targetQuaternion, 0.15);
-            currentModel.quaternion.copy(currentQuaternion);
+        if (sensorMode === 'absolute') {
+            // Smooth toward the reported orientation with a frame-rate
+            // independent factor (~10 time constants per second).
+            currentQuaternion.slerp(targetQuaternion, 1 - Math.exp(-10 * dt));
         }
+        currentQuaternion.normalize();
+        currentModel.quaternion.copy(currentQuaternion);
     }
 
     controls.update();
@@ -369,14 +379,12 @@ modeAbs.addEventListener('click', () => switchMode('absolute'));
 
 // Reset
 document.getElementById('resetBtn').addEventListener('click', () => {
-    rotationX = rotationY = rotationZ = 0;
     lastGyroTimestamp = null;
-    targetQuaternion.set(0, 0, 0, 1);
-    currentQuaternion.set(0, 0, 0, 1);
+    targetQuaternion.identity();
+    currentQuaternion.identity();
 
     if (currentModel) {
-        currentModel.rotation.set(0, 0, 0);
-        currentModel.quaternion.set(0, 0, 0, 1);
+        currentModel.quaternion.identity();
     }
 
     camera.position.set(0, 0, 50);
